@@ -1,9 +1,9 @@
-
+// FILE: lib/screens/bottom_navigation.dart
 import 'package:flutter/material.dart';
 import 'package:wisata_candi/screens/Home_Screen.dart';
 import 'package:wisata_candi/screens/search_screen.dart';
 import 'package:wisata_candi/screens/favorite_screen.dart';
-import 'package:wisata_candi/screens/profile_screen.dart';
+import 'package:wisata_candi/screens/Profile_Screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -22,36 +22,54 @@ class _MainScreenState extends State<MainScreen> {
     ProfileScreen(),
   ];
 
+  Widget _animatedIcon(IconData icon, int index) {
+    return AnimatedScale(
+      scale: _currentIndex == index ? 1.25 : 1.0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutBack,
+      child: Icon(icon),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _children[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        selectedItemColor: Colors.deepPurple,
-        unselectedItemColor: Colors.deepPurple.shade200,
-        backgroundColor: Colors.deepPurple.shade50,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(_currentIndex),
+          child: _children[_currentIndex],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: (i) => setState(() => _currentIndex = i),
+        destinations: [
+          NavigationDestination(
+            icon: _animatedIcon(Icons.home, 0),
             label: 'Home',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search),
+          NavigationDestination(
+            icon: _animatedIcon(Icons.search, 1),
             label: 'Search',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.favorite),
+          NavigationDestination(
+            icon: _animatedIcon(Icons.favorite, 2),
             label: 'Favorit',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
+          NavigationDestination(
+            icon: _animatedIcon(Icons.person, 3),
             label: 'Profile',
           ),
         ],

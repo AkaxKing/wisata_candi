@@ -3,6 +3,7 @@ import 'package:wisata_candi/data/auth_service.dart';
 import 'package:wisata_candi/data/wisata_candi.dart';
 import 'package:wisata_candi/models/candi.dart';
 import 'package:wisata_candi/screens/details_screen.dart';
+import 'package:wisata_candi/widget/transition.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -45,11 +46,85 @@ class _HomeScreenState extends State<HomeScreen> {
             itemCount: candiList.length,
             itemBuilder: (context, index) {
               final Candi candi = candiList[index];
-              final bool isFav = AuthService.isFavorite(candi.name);
+              return _CandiCard(
+                key: ValueKey(candi.name),
+                candi: candi,
+                index: index,
+                isFav: AuthService.isFavorite(candi.name),
+                onOpen: () => _openDetail(candi),
+                onToggleFav: () {
+                  AuthService.toggleFavorite(candi.name);
+                  setState(() {});
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-              return Card(
+class _CandiCard extends StatefulWidget {
+  final Candi candi;
+  final int index;
+  final bool isFav;
+  final VoidCallback onOpen;
+  final VoidCallback onToggleFav;
+
+  const _CandiCard({
+    super.key,
+    required this.candi,
+    required this.index,
+    required this.isFav,
+    required this.onOpen,
+    required this.onToggleFav,
+  });
+
+  @override
+  State<_CandiCard> createState() => _CandiCardState();
+}
+
+class _CandiCardState extends State<_CandiCard> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final candi = widget.candi;
+
+    // 1. Muncul: fade + slide, berurutan
+    return FadeSlideIn(
+      index: widget.index,
+      child: MouseRegion(
+        // 2. Hover (Chrome / desktop)
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Listener(
+          // 3. Ditekan: card mengecil sebentar
+          onPointerDown: (_) => setState(() => _pressed = true),
+          onPointerUp: (_) => setState(() => _pressed = false),
+          onPointerCancel: (_) => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: _pressed ? 0.97 : (_hovered ? 1.02 : 1.0),
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black
+                        .withValues(alpha: _hovered ? 0.22 : 0.10),
+                    blurRadius: _hovered ? 16 : 6,
+                    offset: Offset(0, _hovered ? 8 : 3),
+                  ),
+                ],
+              ),
+              child: Card(
                 margin: EdgeInsets.zero,
-                elevation: 3,
+                elevation: 0,
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -60,43 +135,59 @@ class _HomeScreenState extends State<HomeScreen> {
                     Stack(
                       children: [
                         GestureDetector(
-                          onTap: () => _openDetail(candi),
-                          child: Image.asset(
-                            candi.imageAsset,
-                            width: double.infinity,
-                            height: 175,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Image.asset(
-                                'assets/images/placeholder_image.png',
-                                width: double.infinity,
-                                height: 175,
-                                fit: BoxFit.cover,
-                              );
-                            },
+                          onTap: widget.onOpen,
+                          // 4. Hero: gambar "terbang" ke halaman detail
+                          child: Hero(
+                            tag: candi.imageAsset,
+                            child: Image.asset(
+                              candi.imageAsset,
+                              width: double.infinity,
+                              height: 175,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Image.asset(
+                                  'assets/images/placeholder_image.png',
+                                  width: double.infinity,
+                                  height: 175,
+                                  fit: BoxFit.cover,
+                                );
+                              },
+                            ),
                           ),
                         ),
                         Positioned(
                           top: 8,
                           right: 8,
                           child: Material(
-                            color: Colors.white.withOpacity(0.9),
+                            color: Colors.white.withValues(alpha: 0.9),
                             shape: const CircleBorder(),
                             elevation: 2,
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: () async {
-                                AuthService.toggleFavorite(candi.name);
-                                setState(() {});
-                              },
+                              onTap: widget.onToggleFav,
                               child: Padding(
                                 padding: const EdgeInsets.all(8.0),
-                                child: Icon(
-                                  isFav
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  color: isFav ? Colors.red : Colors.grey,
-                                  size: 20,
+                                // 5. Ikon hati membal
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 350),
+                                  transitionBuilder: (child, animation) =>
+                                      ScaleTransition(
+                                    scale: CurvedAnimation(
+                                      parent: animation,
+                                      curve: Curves.elasticOut,
+                                    ),
+                                    child: child,
+                                  ),
+                                  child: Icon(
+                                    widget.isFav
+                                        ? Icons.favorite
+                                        : Icons.favorite_border,
+                                    key: ValueKey(widget.isFav),
+                                    color: widget.isFav
+                                        ? Colors.red
+                                        : Colors.grey,
+                                    size: 20,
+                                  ),
                                 ),
                               ),
                             ),
@@ -106,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     Expanded(
                       child: InkWell(
-                        onTap: () => _openDetail(candi),
+                        onTap: widget.onOpen,
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(
@@ -191,8 +282,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
